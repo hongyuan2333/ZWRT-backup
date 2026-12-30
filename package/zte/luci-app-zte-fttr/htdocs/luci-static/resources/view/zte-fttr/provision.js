@@ -37,6 +37,9 @@ return view.extend({
 		var upInput = E('input', { 'type': 'checkbox', 'checked': cfg.hw_upstream !== false ? 'checked' : null });
 		var upPath = api.upstreamPath(data);
 		var ofInput = E('input', { 'type': 'checkbox', 'checked': cfg.onu_optical_fix !== false ? 'checked' : null });
+		var symWas = cfg.gpon_sym === true;
+		var symInput = (olt.gpon_sym === 'on' || olt.gpon_sym === 'off') ?
+			E('input', { 'type': 'checkbox', 'checked': symWas ? 'checked' : null }) : null;
 		var authSel = E('select', { 'class': 'zfttr-select' }, [
 			E('option', { 'value': 'auto', 'selected': cfg.auth_mode !== 'whitelist' ? 'selected' : null }, '自动准入（即插即用自动测距上线）'),
 			E('option', { 'value': 'whitelist', 'selected': cfg.auth_mode === 'whitelist' ? 'selected' : null }, '严格 SN 白名单准入')
@@ -299,6 +302,15 @@ return view.extend({
 							' 部分第三方光猫（YHTC）上报的收发光功率偏高 30 dB，检测到读数异常时自动纠正，并在光功率旁标注“已纠偏”'
 						])
 					]),
+					E('div', { 'class': 'zfttr-row' }, [
+						E('label', {}, '对称 GPON（实验性，默认关闭）'),
+						symInput ? mkCheck(symInput,
+							'接入上行 2.488G 的对称从光猫（如 G2715V6），尚未用真实的对称从光猫测试过。更改后保存会重启 FTTR，所有从光猫重新注册。当前' +
+							(olt.gpon_sym === 'on' ? '已启用' : '未启用')) :
+							E('span', {}, olt.gpon_sym === 'unsupported' ?
+								'本机仅支持 1.244G 上行接收，无法启用对称 GPON。' :
+								'接收器能力未知，请在 FTTR 服务就绪后查看。')
+					]),
 					E('div', { 'class': 'zfttr-row' }, [ E('label', {}, '从光猫准入认证模式'), authSel ]),
 					E('div', { 'class': 'zfttr-row' }, [ E('label', {}, '透传 IPTV 组播 VLAN (0=关闭)'), iptvVid ]),
 					E('div', { 'class': 'zfttr-row' }, [ E('label', {}, '上行带宽分配（DBA，修改后重启 FTTR 服务）'), E('div', {}, [ dbaSel, E('br'), dbaStatus ]) ]),
@@ -311,7 +323,7 @@ return view.extend({
 							'click': function(ev) {
 								var btn = ev.currentTarget;
 								if (btn) btn.disabled = true;
-								api.setGlobal({
+								var payload = {
 									enabled: enInput.checked,
 									auto_bridge: brInput.checked,
 									hairpin: hpInput.checked,
@@ -322,11 +334,16 @@ return view.extend({
 									guaranteed_mbps: mbpsOut(gMbps),
 									max_mbps: mbpsOut(mMbps),
 									iptv_vlan: Number(iptvVid.value)
-								}).then(function(res) {
+								};
+								if (symInput && symInput.checked !== symWas)
+									payload.gpon_sym = symInput.checked;
+								api.setGlobal(payload).then(function(res) {
 									if (btn) btn.disabled = false;
 									if (res && res.ok === false)
 										ui.addTimeLimitedNotification(null, E('p', {}, [res.error || '配置保存失败']), 4500, 'danger');
 									else {
+										if (payload.gpon_sym != null)
+											symWas = payload.gpon_sym;
 										ui.addTimeLimitedNotification(null, E('p', {}, [(res && res.restarted) ?
 											'设置已更改，FTTR 服务正在重启，从光猫会重新注册' : 'FTTR 全局业务配置已保存']), 3000, 'notice');
 										/* zte-fttrd reloads in the background; show the path it ends up with */
