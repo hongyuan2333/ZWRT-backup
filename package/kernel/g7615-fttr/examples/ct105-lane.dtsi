@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Include only in a verified CT105 RAM tree. No pinmux or optics changes. */
+&nppt {
+	/* <XMAC index, hardware port>. LAN1 keeps its primary PCS and lane. */
+	zte,fttr-route = <0 5>;
+	zte,fttr-pcs-handle = <&xpcs0>;
+	phys = <&uni_serdes 1>, <&uni_serdes 0>;
+	phy-names = "serdes", "fttr-serdes";
+};
+
+&xpcs0 {
+	status = "okay";
+};
